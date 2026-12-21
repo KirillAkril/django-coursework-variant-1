@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.db import models
-
+from simple_history.models import HistoricalRecords
 
 class Genre(models.Model):
     name = models.CharField("Название", max_length=80, unique=True)
@@ -25,7 +25,7 @@ class Movie(models.Model):
     duration_min = models.PositiveSmallIntegerField("Продолжительность, мин")
     is_series = models.BooleanField("Сериал", default=False)
     archived = models.BooleanField("В архиве", default=False)
-
+    history = HistoricalRecords()
     class Meta:
         ordering = ["title", "id"]
         verbose_name = "фильм или сериал"

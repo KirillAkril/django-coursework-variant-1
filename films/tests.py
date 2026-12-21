@@ -210,3 +210,16 @@ class ReviewApiTests(TestCase):
             response.data["results"][0]["id"],
             current_movie.id,
         )
+    def test_movie_history_keeps_old_and_new_year(self):
+        movie = Movie.objects.get(pk=self.movie.pk)
+        old_year = movie.year
+        movie.year = old_year + 1
+        movie.save()
+
+        history = list(
+            movie.history.order_by("history_date", "history_id")
+        )
+
+        self.assertEqual(len(history), 2)
+        self.assertEqual(history[0].year, old_year)
+        self.assertEqual(history[1].year, old_year + 1)
