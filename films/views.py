@@ -2,12 +2,13 @@ from rest_framework import mixins, permissions, viewsets
 
 from .models import Movie, Review
 from .serializers import MovieSerializer, ReviewSerializer
-
+from .pagination import MoviePagination
 
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Movie.objects.prefetch_related("genres").all()
     serializer_class = MovieSerializer
     permission_classes = [permissions.AllowAny]
+    pagination_class = MoviePagination
 
 
 class ReviewViewSet(

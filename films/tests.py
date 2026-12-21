@@ -105,3 +105,24 @@ class ReviewApiTests(TestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["id"], anna_review.id)
         self.assertEqual(Review.objects.count(), 2)
+    def test_movie_list_has_ten_items_per_page_and_unique_ids(self):
+        for _ in range(10):
+            Movie.objects.create(
+                title="Одинаковое название",
+                year=2020,
+                duration_min=90,
+            )
+
+        first_page = self.client.get("/api/movies/")
+        second_page = self.client.get("/api/movies/?page=2")
+
+        self.assertEqual(first_page.status_code, 200)
+        self.assertEqual(first_page.data["count"], 11)
+        self.assertEqual(len(first_page.data["results"]), 10)
+        self.assertEqual(len(second_page.data["results"]), 1)
+
+        ids = [
+            movie["id"]
+            for movie in first_page.data["results"] + second_page.data["results"]
+        ]
+        self.assertEqual(len(set(ids)), 11)
