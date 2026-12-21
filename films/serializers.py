@@ -27,7 +27,7 @@ class MovieSerializer(serializers.ModelSerializer):
 
 class ReviewSerializer(serializers.ModelSerializer):
     owner = serializers.PrimaryKeyRelatedField(read_only=True)
-
+    rating = serializers.IntegerField(min_value=1, max_value=10)
     class Meta:
         model = Review
         fields = ["id", "movie", "owner", "rating", "text", "created_at"]
