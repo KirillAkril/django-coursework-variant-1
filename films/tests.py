@@ -1,9 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
-
 from films.models import Genre, Movie, Review
 from django.utils import timezone
+from films.resources import MovieResource
 
 class ReviewApiTests(TestCase):
     def setUp(self):
@@ -223,3 +223,20 @@ class ReviewApiTests(TestCase):
         self.assertEqual(len(history), 2)
         self.assertEqual(history[0].year, old_year)
         self.assertEqual(history[1].year, old_year + 1)
+    def test_empty_export_keeps_column_headers(self):
+        dataset = MovieResource().export(queryset=Movie.objects.none())
+
+        self.assertEqual(len(dataset), 0)
+        self.assertEqual(
+            dataset.headers,
+            [
+                "ID",
+                "Название",
+                "Жанры",
+                "Год выпуска",
+                "Продолжительность, мин",
+                "Сериал",
+                "В архиве",
+                "Количество отзывов",
+            ],
+        )

@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "django_filters",
     "films",
     "simple_history",
+    "import_export",
 ]
 
 MIDDLEWARE = [
