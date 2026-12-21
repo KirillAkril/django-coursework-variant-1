@@ -174,3 +174,18 @@ class ReviewApiTests(TestCase):
         self.assertEqual(empty.status_code, 200)
         self.assertEqual(empty.data["count"], 0)
         self.assertEqual(empty.data["results"], [])
+    def test_search_finds_part_of_movie_title(self):
+        Movie.objects.create(
+            title="Солярис",
+            year=1972,
+            duration_min=167,
+        )
+
+        response = self.client.get("/api/movies/?search=Орбит")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["id"],
+            self.movie.id,
+        )
