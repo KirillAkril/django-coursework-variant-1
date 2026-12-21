@@ -6,6 +6,9 @@ from .models import Movie, Review
 from .serializers import MovieSerializer, ReviewSerializer
 from .pagination import MoviePagination
 from .filters import MovieFilter
+from django.utils import timezone
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):
@@ -41,7 +44,19 @@ class MovieViewSet(viewsets.ReadOnlyModelViewSet):
                 queryset = queryset.filter(**{field: value == "true"})
 
         return queryset.distinct()
+    @action(detail=False, methods=["get"])
+    def recent(self, request):
+        movies = self.filter_queryset(self.get_queryset()).filter(
+            year=timezone.localdate().year
+        )
+        page = self.paginate_queryset(movies)
 
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(movies, many=True)
+        return Response(serializer.data)
 
 class ReviewViewSet(
     mixins.ListModelMixin,

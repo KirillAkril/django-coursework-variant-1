@@ -3,7 +3,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from films.models import Genre, Movie, Review
-
+from django.utils import timezone
 
 class ReviewApiTests(TestCase):
     def setUp(self):
@@ -188,4 +188,25 @@ class ReviewApiTests(TestCase):
         self.assertEqual(
             response.data["results"][0]["id"],
             self.movie.id,
+        )
+    def test_recent_action_returns_movies_from_current_year(self):
+        current_year = timezone.localdate().year
+        current_movie = Movie.objects.create(
+            title="Премьера этого года",
+            year=current_year,
+            duration_min=100,
+        )
+        Movie.objects.create(
+            title="Премьера прошлого года",
+            year=current_year - 1,
+            duration_min=100,
+        )
+
+        response = self.client.get("/api/movies/recent/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["id"],
+            current_movie.id,
         )
