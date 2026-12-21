@@ -1,14 +1,45 @@
 from rest_framework import mixins, permissions, viewsets
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.exceptions import ValidationError
 
 from .models import Movie, Review
 from .serializers import MovieSerializer, ReviewSerializer
 from .pagination import MoviePagination
+from .filters import MovieFilter
+
 
 class MovieViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Movie.objects.prefetch_related("genres").all()
     serializer_class = MovieSerializer
     permission_classes = [permissions.AllowAny]
     pagination_class = MoviePagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = MovieFilter
+    
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        params = self.request.query_params
+
+        if "min_duration" in params:
+            try:
+                min_duration = int(params["min_duration"])
+            except ValueError as exc:
+                raise ValidationError(
+                    {"min_duration": "Введите целое число."}
+                ) from exc
+
+            queryset = queryset.filter(duration_min__gte=min_duration)
+
+        for field in ("is_series", "archived"):
+            if field in params:
+                value = params[field].lower()
+                if value not in {"true", "false"}:
+                    raise ValidationError(
+                        {field: "Допустимы значения true или false."}
+                    )
+                queryset = queryset.filter(**{field: value == "true"})
+
+        return queryset.distinct()
 
 
 class ReviewViewSet(

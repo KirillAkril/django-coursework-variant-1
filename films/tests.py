@@ -126,3 +126,51 @@ class ReviewApiTests(TestCase):
             for movie in first_page.data["results"] + second_page.data["results"]
         ]
         self.assertEqual(len(set(ids)), 11)
+    def test_catalog_filters_combination_and_empty_result(self):
+        drama = self.movie.genres.get(name="Драма")
+        science_fiction = Genre.objects.create(name="Фантастика")
+
+        solaris = Movie.objects.create(
+            title="Солярис",
+            year=1972,
+            duration_min=167,
+        )
+        solaris.genres.add(drama)
+
+        series = Movie.objects.create(
+            title="Город историй",
+            year=2020,
+            duration_min=45,
+            is_series=True,
+            archived=False,
+        )
+        series.genres.add(science_fiction)
+
+        archived_movie = Movie.objects.create(
+            title="Старая лента",
+            year=2020,
+            duration_min=100,
+            is_series=False,
+            archived=True,
+        )
+        archived_movie.genres.add(science_fiction)
+
+        by_genre = self.client.get(f"/api/movies/?genre={drama.id}")
+        by_year = self.client.get("/api/movies/?year=2020")
+        by_duration = self.client.get("/api/movies/?min_duration=90")
+        series_only = self.client.get("/api/movies/?is_series=true")
+        not_archived = self.client.get("/api/movies/?archived=false")
+        combined = self.client.get(
+            "/api/movies/?year=2020&is_series=false"
+        )
+        empty = self.client.get("/api/movies/?genre=999")
+
+        self.assertEqual(by_genre.data["count"], 2)
+        self.assertEqual(by_year.data["count"], 3)
+        self.assertEqual(by_duration.data["count"], 3)
+        self.assertEqual(series_only.data["count"], 1)
+        self.assertEqual(not_archived.data["count"], 3)
+        self.assertEqual(combined.data["count"], 2)
+        self.assertEqual(empty.status_code, 200)
+        self.assertEqual(empty.data["count"], 0)
+        self.assertEqual(empty.data["results"], [])
