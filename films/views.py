@@ -10,11 +10,16 @@ from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-
-class MovieViewSet(viewsets.ReadOnlyModelViewSet):
+class IsStaffOrReadOnly(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return bool(request.user and request.user.is_staff)
+        
+class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     queryset = Movie.objects.prefetch_related("genres").all()
     serializer_class = MovieSerializer
-    permission_classes = [permissions.AllowAny]
+    permission_classes = [IsStaffOrReadOnly]
     pagination_class = MoviePagination
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_class = MovieFilter

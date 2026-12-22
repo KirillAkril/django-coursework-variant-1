@@ -1,5 +1,5 @@
 from rest_framework import serializers
-
+from django.utils import timezone
 from .models import Genre, Movie, Review
 
 
@@ -11,6 +11,16 @@ class GenreSerializer(serializers.ModelSerializer):
 
 class MovieSerializer(serializers.ModelSerializer):
     genres = GenreSerializer(many=True, read_only=True)
+    year = serializers.IntegerField(min_value=1888)
+    duration_min = serializers.IntegerField(min_value=1)
+
+    def validate_year(self, value):
+        current_year = timezone.localdate().year
+        if value > current_year:
+            raise serializers.ValidationError(
+                f"Год выпуска не может быть позже {current_year}."
+            )
+        return value
 
     class Meta:
         model = Movie

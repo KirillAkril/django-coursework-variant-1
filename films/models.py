@@ -1,6 +1,18 @@
 from django.conf import settings
 from django.db import models
 from simple_history.models import HistoricalRecords
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.utils import timezone
+
+
+def validate_movie_year(value):
+    current_year = timezone.localdate().year
+    if not 1888 <= value <= current_year:
+        raise ValidationError(
+            f"Год выпуска должен быть от 1888 до {current_year}."
+        )
+
 
 class Genre(models.Model):
     name = models.CharField("Название", max_length=80, unique=True)
@@ -21,8 +33,14 @@ class Movie(models.Model):
         related_name="movies",
         verbose_name="Жанры",
     )
-    year = models.PositiveSmallIntegerField("Год выпуска")
-    duration_min = models.PositiveSmallIntegerField("Продолжительность, мин")
+    year = models.PositiveSmallIntegerField(
+    "Год выпуска",
+    validators=[validate_movie_year],
+    )
+    duration_min = models.PositiveSmallIntegerField(
+    "Продолжительность, мин",
+    validators=[MinValueValidator(1)],
+    )
     is_series = models.BooleanField("Сериал", default=False)
     archived = models.BooleanField("В архиве", default=False)
     history = HistoricalRecords()
@@ -48,7 +66,10 @@ class Review(models.Model):
         related_name="reviews",
         verbose_name="Автор",
     )
-    rating = models.PositiveSmallIntegerField("Оценка")
+    rating = models.PositiveSmallIntegerField(
+    "Оценка",
+    validators=[MinValueValidator(1), MaxValueValidator(10)],
+    )
     text = models.TextField("Текст")
     created_at = models.DateTimeField("Создан", auto_now_add=True)
 

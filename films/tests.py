@@ -16,6 +16,11 @@ class ReviewApiTests(TestCase):
             username="boris",
             password="test-pass-123",
         )
+        self.staff = user_model.objects.create_user(
+            username="staff",
+            password="test-pass-123",
+            is_staff=True,
+        )
         genre = Genre.objects.create(name="Драма")
         self.movie = Movie.objects.create(
             title="Орбита",
@@ -41,6 +46,19 @@ class ReviewApiTests(TestCase):
         review = Review.objects.get()
         self.assertEqual(review.owner, self.anna)
         self.assertEqual(review.rating, 10)
+        invalid_response = self.client.post(
+            "/api/reviews/",
+            {
+                "movie": self.movie.id,
+                "rating": 11,
+                "text": "Оценка выше максимальной",
+            },
+            format="json",
+        )
+
+        self.assertEqual(invalid_response.status_code, 400)
+        self.assertIn("rating", invalid_response.data)
+        self.assertEqual(Review.objects.count(), 1)
 
     def test_rating_one_is_allowed_and_zero_is_rejected(self):
         self.client.force_authenticate(user=self.anna)
@@ -240,3 +258,76 @@ class ReviewApiTests(TestCase):
                 "Количество отзывов",
             ],
         )
+    def test_movie_year_must_be_between_1888_and_current_year(self):
+        self.client.force_authenticate(user=self.staff)
+        current_year = timezone.localdate().year
+
+        valid_response = self.client.post(
+            "/api/movies/",
+            {
+                "title": "Фильм 1888 года",
+                "year": 1888,
+                "duration_min": 90,
+            },
+            format="json",
+        )
+        self.assertEqual(valid_response.status_code, 201)
+        count_after_valid = Movie.objects.count()
+
+        for invalid_year in (1887, current_year + 1):
+            response = self.client.post(
+                "/api/movies/",
+                {
+                    "title": "Недопустимый год",
+                    "year": invalid_year,
+                    "duration_min": 90,
+                },
+                format="json",
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("year", response.data)
+            self.assertEqual(Movie.objects.count(), count_after_valid)
+
+
+    def test_movie_duration_must_be_positive(self):
+        self.client.force_authenticate(user=self.staff)
+
+        valid_response = self.client.post(
+            "/api/movies/",
+            {
+                "title": "Фильм с минимальной длительностью",
+                "year": timezone.localdate().year,
+                "duration_min": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(valid_response.status_code, 201)
+        count_after_valid = Movie.objects.count()
+
+        invalid_response = self.client.post(
+            "/api/movies/",
+            {
+                "title": "Фильм с нулевой длительностью",
+                "year": timezone.localdate().year,
+                "duration_min": 0,
+            },
+            format="json",
+        )
+        self.assertEqual(invalid_response.status_code, 400)
+        self.assertIn("duration_min", invalid_response.data)
+        self.assertEqual(Movie.objects.count(), count_after_valid)
+
+
+    def test_guest_cannot_create_movie(self):
+        response = self.client.post(
+            "/api/movies/",
+            {
+                "title": "Фильм от гостя",
+                "year": 2020,
+                "duration_min": 90,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Movie.objects.count(), 1)
