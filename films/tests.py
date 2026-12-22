@@ -331,3 +331,51 @@ class ReviewApiTests(TestCase):
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Movie.objects.count(), 1)
+    def test_movie_action_creates_review_for_url_movie(self):
+        self.client.force_authenticate(user=self.anna)
+
+        response = self.client.post(
+            f"/api/movies/{self.movie.id}/create-reviews/",
+            {
+                "rating": 9,
+                "text": "Отзыв через действие фильма",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        review = Review.objects.get()
+        self.assertEqual(review.movie, self.movie)
+        self.assertEqual(review.owner, self.anna)
+        self.assertEqual(review.rating, 9)
+
+
+    def test_guest_cannot_create_review_with_movie_action(self):
+        response = self.client.post(
+            f"/api/movies/{self.movie.id}/create-reviews/",
+            {
+                "rating": 9,
+                "text": "Отзыв гостя",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Review.objects.count(), 0)
+
+
+    def test_movie_action_rejects_invalid_rating(self):
+        self.client.force_authenticate(user=self.anna)
+
+        response = self.client.post(
+            f"/api/movies/{self.movie.id}/create-reviews/",
+            {
+                "rating": 0,
+                "text": "Недопустимая оценка",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("rating", response.data)
+        self.assertEqual(Review.objects.count(), 0)

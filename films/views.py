@@ -1,7 +1,7 @@
 from rest_framework import filters, mixins, permissions, viewsets
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.exceptions import ValidationError
-
+from rest_framework import filters, mixins, permissions, status, viewsets
 from .models import Movie, Review
 from .serializers import MovieSerializer, ReviewSerializer
 from .pagination import MoviePagination
@@ -15,7 +15,7 @@ class IsStaffOrReadOnly(permissions.BasePermission):
         if request.method in permissions.SAFE_METHODS:
             return True
         return bool(request.user and request.user.is_staff)
-        
+
 class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     queryset = Movie.objects.prefetch_related("genres").all()
     serializer_class = MovieSerializer
@@ -62,7 +62,22 @@ class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
 
         serializer = self.get_serializer(movies, many=True)
         return Response(serializer.data)
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="create-reviews",
+        permission_classes=[permissions.IsAuthenticated],
+    )
+    def create_reviews(self, request, pk=None):
+        movie = self.get_object()
+        serializer = ReviewSerializer(
+            data={**request.data, "movie": movie.pk},
+            context=self.get_serializer_context(),
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save(owner=request.user)
 
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 class ReviewViewSet(
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
