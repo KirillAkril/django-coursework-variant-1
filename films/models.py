@@ -1,20 +1,23 @@
+"""Модели каталога фильмов и отзывов."""
 from django.conf import settings
-from django.db import models
-from simple_history.models import HistoricalRecords
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
 from django.utils import timezone
-
+from simple_history.models import HistoricalRecords
 
 def validate_movie_year(value):
+    """Проверяет год выпуска фильма."""
+
     current_year = timezone.localdate().year
     if not 1888 <= value <= current_year:
         raise ValidationError(
             f"Год выпуска должен быть от 1888 до {current_year}."
         )
 
-
 class Genre(models.Model):
+    """Жанр фильма или сериала."""
+
     name = models.CharField("Название", max_length=80, unique=True)
 
     class Meta:
@@ -25,8 +28,9 @@ class Genre(models.Model):
     def __str__(self):
         return self.name
 
-
 class Movie(models.Model):
+    """Фильм или сериал каталога."""
+
     title = models.CharField("Название", max_length=200)
     genres = models.ManyToManyField(
         Genre,
@@ -52,8 +56,9 @@ class Movie(models.Model):
     def __str__(self):
         return f"{self.title} ({self.year})"
 
-
 class Review(models.Model):
+    """Отзыв пользователя о фильме."""
+
     movie = models.ForeignKey(
         Movie,
         on_delete=models.PROTECT,

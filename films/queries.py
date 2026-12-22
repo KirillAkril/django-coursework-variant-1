@@ -1,3 +1,4 @@
+"""Сложные ORM-запросы к каталогу фильмов."""
 from django.db.models import Q
 from django.utils import timezone
 

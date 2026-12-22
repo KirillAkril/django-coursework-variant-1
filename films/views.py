@@ -1,22 +1,35 @@
-from rest_framework import filters, mixins, permissions, viewsets
-from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.exceptions import ValidationError
-from rest_framework import filters, mixins, permissions, status, viewsets
-from .models import Movie, Review
-from .serializers import MovieSerializer, ReviewSerializer
-from .pagination import MoviePagination
-from .filters import MovieFilter
+"""Представления API каталога и личных отзывов."""
+
 from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import filters, mixins, permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from .filters import MovieFilter
+from .models import Movie, Review
+from .pagination import MoviePagination
+from .serializers import MovieSerializer, ReviewSerializer
+
+
 class IsStaffOrReadOnly(permissions.BasePermission):
+    """Разрешает чтение всем, а создание фильмов — только сотрудникам."""
+
     def has_permission(self, request, view):
+        """Проверяет право на чтение или изменение каталога."""
         if request.method in permissions.SAFE_METHODS:
             return True
         return bool(request.user and request.user.is_staff)
 
-class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+
+# Наследование объединяет стандартные действия Django REST framework.
+class MovieViewSet(  # pylint: disable=too-many-ancestors
+    mixins.CreateModelMixin,
+    viewsets.ReadOnlyModelViewSet,
+):
+    """Показывает фильмы, фильтрует их и разрешает сотрудникам создание."""
+
     queryset = Movie.objects.prefetch_related("genres").all()
     serializer_class = MovieSerializer
     permission_classes = [IsStaffOrReadOnly]
@@ -24,8 +37,9 @@ class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_class = MovieFilter
     search_fields = ["title"]
-    
+
     def get_queryset(self):
+        """Применяет фильтры длительности и логических параметров."""
         queryset = super().get_queryset()
         params = self.request.query_params
 
@@ -49,8 +63,10 @@ class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
                 queryset = queryset.filter(**{field: value == "true"})
 
         return queryset.distinct()
+
     @action(detail=False, methods=["get"])
     def recent(self, request):
+        """Возвращает фильмы, выпущенные в текущем году."""
         movies = self.filter_queryset(self.get_queryset()).filter(
             year=timezone.localdate().year
         )
@@ -62,13 +78,20 @@ class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
 
         serializer = self.get_serializer(movies, many=True)
         return Response(serializer.data)
+
     @action(
         detail=True,
         methods=["post"],
         url_path="create-reviews",
         permission_classes=[permissions.IsAuthenticated],
     )
-    def create_reviews(self, request, pk=None):
+    # DRF требует pk в сигнатуре действия; self.get_object() читает его из URL.
+    def create_reviews(  # pylint: disable=unused-argument
+        self,
+        request,
+        pk=None,
+    ):
+        """Создаёт отзыв вошедшего пользователя для фильма из URL."""
         movie = self.get_object()
         serializer = ReviewSerializer(
             data={**request.data, "movie": movie.pk},
@@ -78,20 +101,27 @@ class MovieViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
         serializer.save(owner=request.user)
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-class ReviewViewSet(
+
+
+# Эти миксины обеспечивают стандартные действия DRF для отзывов.
+class ReviewViewSet(  # pylint: disable=too-many-ancestors
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
     mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
+    """Показывает, создаёт и удаляет отзывы текущего пользователя."""
+
     serializer_class = ReviewSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        """Возвращает только отзывы текущего пользователя."""
         return Review.objects.filter(owner=self.request.user).select_related(
             "movie",
             "owner",
         )
 
     def perform_create(self, serializer):
+        """Назначает текущего пользователя владельцем отзыва."""
         serializer.save(owner=self.request.user)

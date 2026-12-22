@@ -1,0 +1,11 @@
+[MASTER]
+load-plugins=pylint_django
+django-settings-module=config.settings
+ignore=manage.py
+ignore-paths=^.*[\\/](migrations)[\\/].*$
+
+[FORMAT]
+max-line-length=100
+
+[REPORTS]
+fail-under=9.0

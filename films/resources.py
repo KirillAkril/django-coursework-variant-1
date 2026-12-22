@@ -1,9 +1,22 @@
+"""Настройки выгрузки каталога фильмов."""
+
 from import_export import fields, resources
 
 from .models import Movie
 
 
+MOVIE_EXPORT_FIELDS = (
+    "year",
+    "duration_min",
+    "is_series",
+    "archived",
+    "review_total",
+)
+
+
 class MovieResource(resources.ModelResource):
+    """Подготавливает записи фильмов для выгрузки в Excel."""
+
     id = fields.Field(attribute="id", column_name="ID")
     title = fields.Field(attribute="title", column_name="Название")
     genre_names = fields.Field(column_name="Жанры")
@@ -16,23 +29,22 @@ class MovieResource(resources.ModelResource):
     archived = fields.Field(attribute="archived", column_name="В архиве")
     review_total = fields.Field(column_name="Количество отзывов")
 
-    class Meta:
+    # Этот класс хранит настройки выгрузки и не содержит методов поведения.
+    class Meta:  # pylint: disable=too-few-public-methods
+        """Задаёт модель и порядок колонок выгрузки."""
+
         model = Movie
-        fields = (
-            "id",
-            "title",
-            "genre_names",
-            "year",
-            "duration_min",
-            "is_series",
-            "archived",
-            "review_total",
-        )
+        fields = ("id", "title", "genre_names", *MOVIE_EXPORT_FIELDS)
         export_order = fields
 
     def dehydrate_genre_names(self, movie):
+        """Возвращает названия жанров одной строкой."""
         genres = movie.genres.order_by("name").values_list("name", flat=True)
         return ", ".join(genres)
 
     def dehydrate_review_total(self, movie):
-        return getattr(movie, "export_review_total", movie.reviews.count())
+        """Возвращает число отзывов, используя готовую аннотацию."""
+        review_total = getattr(movie, "export_review_total", None)
+        if review_total is not None:
+            return review_total
+        return movie.reviews.count()

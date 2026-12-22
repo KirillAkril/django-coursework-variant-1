@@ -1,15 +1,14 @@
+"""Тесты сложных ORM-запросов каталога."""
 from django.test import TestCase
 from django.utils import timezone
 
 from .models import Movie
-from .queries import (
-    long_movies_or_recent_series,
-    series_or_current_premieres,
-)
-
+from .queries import long_movies_or_recent_series, series_or_current_premieres
 
 class MovieQQueryTests(TestCase):
+    """Проверяет запросы, составленные с помощью Q."""
     def make_movie(self, title, year, duration_min, is_series=False, archived=False):
+        """Создаёт фильм с заданными характеристиками."""
         return Movie.objects.create(
             title=title,
             year=year,
@@ -17,8 +16,8 @@ class MovieQQueryTests(TestCase):
             is_series=is_series,
             archived=archived,
         )
-
     def test_long_movies_or_recent_series_excludes_archived(self):
+        """Проверяет длительные фильмы и новые сериалы."""
         long_movie = self.make_movie(
             "Длинный фильм", 2020, 120
         )
@@ -38,8 +37,8 @@ class MovieQQueryTests(TestCase):
             {long_movie.id, recent_series.id},
         )
         self.assertNotIn(archived_movie.id, result_ids)
-
     def test_series_or_current_premieres_excludes_short_works(self):
+        """Исключает короткие работы и фильмы вне периода."""
         current_year = timezone.now().year
 
         premiere = self.make_movie(
