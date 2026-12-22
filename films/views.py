@@ -37,7 +37,22 @@ class MovieViewSet(  # pylint: disable=too-many-ancestors
     filter_backends = [DjangoFilterBackend, filters.SearchFilter]
     filterset_class = MovieFilter
     search_fields = ["title"]
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path=r"year/(?P<year>\d{4})",
+    )
+    def by_year(self, request, year=None):
+        """Возвращает фильмы выбранного года из аргумента URL."""
+        movies = self.filter_queryset(self.get_queryset()).filter(year=year)
+        page = self.paginate_queryset(movies)
 
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(movies, many=True)
+        return Response(serializer.data)
     def get_queryset(self):
         """Применяет фильтры длительности и логических параметров."""
         queryset = super().get_queryset()
