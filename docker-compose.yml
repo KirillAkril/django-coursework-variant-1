@@ -1,0 +1,13 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      ALLOWED_HOSTS: "127.0.0.1,localhost"
+      DATABASE_PATH: "/data/db.sqlite3"
+    volumes:
+      - django_data:/data
+
+volumes:
+  django_data:
