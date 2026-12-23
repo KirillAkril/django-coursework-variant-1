@@ -131,6 +131,51 @@ class ReviewApiTests(TestCase):
         self.assertEqual(len(response.data), 1)
         self.assertEqual(response.data[0]["id"], anna_review.id)
         self.assertEqual(Review.objects.count(), 2)
+
+    def test_user_can_delete_own_review(self):
+        """Разрешает пользователю удалять собственный отзыв."""
+        review = Review.objects.create(
+            movie=self.movie,
+            owner=self.anna,
+            rating=8,
+            text="Мой отзыв",
+        )
+
+        self.client.force_authenticate(user=self.anna)
+        response = self.client.delete(
+            f"/api/reviews/{review.id}/"
+        )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(
+            Review.objects.filter(id=review.id).exists()
+        )
+        self.assertEqual(Review.objects.count(), 0)
+
+    def test_user_cannot_delete_another_users_review(self):
+        """Запрещает пользователю удалять чужой отзыв."""
+        review = Review.objects.create(
+            movie=self.movie,
+            owner=self.boris,
+            rating=7,
+            text="Чужой отзыв",
+        )
+
+        self.client.force_authenticate(user=self.anna)
+        response = self.client.delete(
+            f"/api/reviews/{review.id}/"
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            Review.objects.filter(id=review.id).exists()
+        )
+        self.assertEqual(Review.objects.count(), 1)
+        self.assertEqual(
+            Review.objects.get(id=review.id).owner,
+            self.boris,
+        )
+
     def test_movie_list_has_ten_items_per_page_and_unique_ids(self):
         """Проверяет размер и уникальность страниц каталога."""
         for _ in range(10):
